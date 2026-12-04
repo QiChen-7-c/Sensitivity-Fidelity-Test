@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+/data/**/*.npy
+/data/**/*.npz
+/data/rb/forward_states/
+/checkpoints/ctefnet/*.ckpt
+/checkpoints/rb/*/
+/outputs/

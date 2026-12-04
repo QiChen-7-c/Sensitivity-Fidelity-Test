@@ -136,7 +136,7 @@ class RB2D_Dataset(Dataset):
         t_np = self.t_coord.cpu().numpy()
         time_mask = t_np >= (min_time - time_tol)
         if not np.any(time_mask):
-            raise ValueError("No frames satisfy time >= 12.")
+            raise ValueError("No frames satisfy time >= 10.")
 
         self._time_start = int(np.flatnonzero(time_mask)[0])
         self._time_slice = slice(self._time_start, None, self.subsample_rate)

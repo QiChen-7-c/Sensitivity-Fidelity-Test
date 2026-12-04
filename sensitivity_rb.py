@@ -10,6 +10,10 @@ import yaml
 from models.factory import build_model, infer_model_type
 from libs.tools import count_params, dict2namespace
 from libs.rb_datasets import RB2D_Dataset
+from libs.rb_roi import add_roi_args, center_bounds
+
+
+ROOT = Path(__file__).resolve().parent
 
 
 def parse_args() -> Tuple[argparse.Namespace, dict]:
@@ -19,15 +23,17 @@ def parse_args() -> Tuple[argparse.Namespace, dict]:
     parser.add_argument(
         "--load-dir",
         type=Path,
-        default=Path("outputs/ifactformer"),
+        default=ROOT / "checkpoints/rb/ifactformer_seed1234",
         help="Directory that stores checkpoint .pt with embedded config.",
     )
     parser.add_argument(
         "--checkpoint",
         type=str,
         default='checkpoint_best.pt',
-        help="Checkpoint filename inside load_dir. If omitted, tries best/final checkpoints automatically.",
+        help="Checkpoint filename inside the run directory.",
     )
+    parser.add_argument("--data-dir", type=Path, default=ROOT / "data/rb",
+                        help="Directory containing RB trajectories and coordinates.")
     parser.add_argument(
         "--model-type",
         type=str,
@@ -65,29 +71,13 @@ def parse_args() -> Tuple[argparse.Namespace, dict]:
         default=None,
         help="Override config.model.out_time_window for dataset horizon and rollout steps.",
     )
-    parser.add_argument(
-        "--roi-size",
-        type=int,
-        default=8,
-        help="Square ROI size (grid cells) used for the target functional.",
-    )
+    add_roi_args(parser)
     parser.add_argument(
         "--roi-channel",
+        choices=range(4),
         type=int,
         default=0,
-        help="Channel index used for the target functional (0=B, 1=U, 2=V).",
-    )
-    parser.add_argument(
-        "--roi-x-start",
-        type=int,
-        default=None,
-        help="Optional ROI start index along x (overrides automatic centering).",
-    )
-    parser.add_argument(
-        "--roi-y-start",
-        type=int,
-        default=None,
-        help="Optional ROI start index along y (overrides automatic centering).",
+        help="Channel index in the RB trajectory array (default: 0).",
     )
     parser.add_argument(
         "--physical-io",
@@ -100,6 +90,7 @@ def parse_args() -> Tuple[argparse.Namespace, dict]:
     )
     args, unknown = parser.parse_known_args()
     overrides = parse_config_overrides(unknown)
+    overrides.setdefault("data.data_folder", str(args.data_dir.resolve()))
     return args, overrides
 
 
@@ -334,24 +325,6 @@ def build_pos_lst_from_coords(
     return [pos_x, pos_y]
 
 
-def compute_roi_bounds(
-    nx: int,
-    ny: int,
-    roi_size: int,
-    roi_x_start: Optional[int] = None,
-    roi_y_start: Optional[int] = None,
-) -> Tuple[int, int, int, int]:
-    if roi_x_start is None:
-        roi_x_start = max(0, (nx - roi_size) // 2)
-    if roi_y_start is None:
-        roi_y_start = max(0, (ny - roi_size) // 2)
-    roi_x_end = roi_x_start + roi_size
-    roi_y_end = roi_y_start + roi_size
-    if roi_x_end > nx or roi_y_end > ny:
-        raise ValueError("ROI exceeds spatial domain, reduce roi_size.")
-    return roi_x_start, roi_x_end, roi_y_start, roi_y_end
-
-
 def infer_output_prefix(checkpoint_path: Path) -> str:
     checkpoint_name = checkpoint_path.stem.lower()
     if checkpoint_name.startswith("finetune"):
@@ -375,6 +348,7 @@ def build_analysis_name(
     sample_index: int,
     target_step: int,
     physical_io: bool,
+    bounds: tuple,
 ) -> str:
     mode_tag = "physical" if physical_io else "normalized"
     checkpoint_tag = infer_output_prefix(checkpoint_path)
@@ -382,9 +356,8 @@ def build_analysis_name(
         f"sensitivity_{model_type}_{checkpoint_tag}_{load_dir.name}_"
         f"sample{sample_index}_target{target_step + 1}_{mode_tag}"
     )
-    return sanitize_path_component(
-        f"box2_{base_name}"
-    )
+    x0, x1, z0, z1 = bounds
+    return sanitize_path_component(f"x{x0}-{x1}_z{z0}-{z1}_{base_name}")
 
 
 def create_unique_output_dir(results_root: Path, analysis_name: str) -> Path:
@@ -564,7 +537,8 @@ def main() -> None:
         raise ValueError(
             f"target_step must be within [0, {config.model.out_time_window - 1}], got {target_step}."
         )
-    results_root = Path(__file__).resolve().parent / "result_RB"
+    results_root = ROOT / "outputs/rb"
+    bounds = center_bounds(config.data.nx, config.data.ny, args.roi_size)
     analysis_name = build_analysis_name(
         model_type=model_type,
         load_dir=load_dir,
@@ -572,6 +546,7 @@ def main() -> None:
         sample_index=args.sample_index,
         target_step=target_step,
         physical_io=args.physical_io,
+        bounds=bounds,
     )
     output_dir = create_unique_output_dir(results_root, analysis_name)
     output_prefix = sanitize_path_component(
@@ -637,9 +612,7 @@ def main() -> None:
     model_y_coords = np.asarray(y_coord.detach().cpu().numpy(), dtype=np.float64)
 
     nx, ny = config.data.nx, config.data.ny
-    roi_x_start, roi_x_end, roi_y_start, roi_y_end = compute_roi_bounds(
-        nx, ny, args.roi_size, args.roi_x_start, args.roi_y_start
-    )
+    roi_x_start, roi_x_end, roi_y_start, roi_y_end = bounds
     model_roi_bounds_physical = roi_bounds_from_coords(
         model_x_coords,
         model_y_coords,
@@ -705,12 +678,11 @@ def main() -> None:
         print(f"Generated step {step + 1}/{predict_steps}")
 
     target_frame = pred_sequence[target_step]
-    # print('target_frame shape:', target_frame.shape)
     target_region = target_frame[:, 0, roi_x_start:roi_x_end, roi_y_start:roi_y_end, args.roi_channel]
     target_value = target_region.mean()
     print(
         f"Target: step {target_step + 1}, channel {args.roi_channel}, "
-        f"x[{roi_x_start}:{roi_x_end}], y[{roi_y_start}:{roi_y_end}] -> {target_value.item():.6f}"
+        f"x[{roi_x_start}:{roi_x_end}], z[{roi_y_start}:{roi_y_end}] -> {target_value.item():.6f}"
     )
 
     model.zero_grad(set_to_none=True)

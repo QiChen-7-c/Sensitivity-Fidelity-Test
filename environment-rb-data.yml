@@ -1,0 +1,12 @@
+name: rb-dedalus
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.11
+  - dedalus=3.0.4
+  - h5py
+  - numpy
+variables:
+  OMP_NUM_THREADS: "1"
+  OPENBLAS_NUM_THREADS: "1"

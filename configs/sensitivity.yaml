@@ -1,6 +1,7 @@
-# Defaults for sensitivity.py. Checkpoint paths may be overridden on the CLI.
+# Defaults for sensitivity_rb.py. Checkpoint paths may be overridden on the CLI.
 model_type: auto
-load_dir: outputs/ifactformer
+data_dir: data/rb
+load_dir: checkpoints/rb/ifactformer_seed1234
 checkpoint: checkpoint_best.pt
 device: null
 seed: 1234

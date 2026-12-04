@@ -1,4 +1,4 @@
-log_dir: outputs/ifactformer
+log_dir: checkpoints/rb
 
 model:
     in_dim: 4
@@ -14,7 +14,7 @@ model:
     data_loss_weight: 1
 
 data:
-    data_folder: './data/'
+    data_folder: data/rb
     train_data_files:
       - train_data.npy
     test_data_files:

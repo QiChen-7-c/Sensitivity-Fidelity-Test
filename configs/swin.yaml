@@ -1,4 +1,4 @@
-log_dir: outputs/swin
+log_dir: checkpoints/rb
 
 model:
     name: swin_hierarchical
@@ -30,7 +30,7 @@ model:
     swin_kwargs: {}
 
 data:
-    data_folder: './data/'
+    data_folder: data/rb
     train_data_files:
       - train_data.npy
     test_data_files:

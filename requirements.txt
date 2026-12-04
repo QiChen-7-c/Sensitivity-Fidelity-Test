@@ -1,7 +1,7 @@
-torch
-numpy
-pyyaml
-matplotlib
-h5py
-einops
-neuraloperator
+torch==2.11.0
+numpy==2.4.4
+PyYAML==6.0.3
+matplotlib==3.10.8
+h5py==3.15.1
+einops==0.8.1
+neuraloperator==2.0.0

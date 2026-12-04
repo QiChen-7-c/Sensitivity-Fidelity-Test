@@ -1,4 +1,4 @@
-log_dir: outputs/afno
+log_dir: checkpoints/rb
 
 model:
     in_channels: 4
@@ -23,7 +23,7 @@ model:
     afno_kwargs: {}
 
 data:
-    data_folder: './data/'
+    data_folder: data/rb
     train_data_files:
       - train_data.npy
     test_data_files:

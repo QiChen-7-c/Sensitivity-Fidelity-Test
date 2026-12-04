@@ -1,4 +1,4 @@
-log_dir: outputs/fno
+log_dir: checkpoints/rb
 
 model:
     in_time_window: 1
@@ -12,7 +12,7 @@ model:
         n_layers: 8
 
 data:
-    data_folder: './data/'
+    data_folder: data/rb
     train_data_files:
       - train_data.npy
     test_data_files:

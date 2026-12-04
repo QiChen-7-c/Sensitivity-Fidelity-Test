@@ -1,6 +1,6 @@
 from models.factory import build_model
 from libs.training import train_one_epoch, evaluate, build_scheduler, create_run_directory
-from libs.configuration import apply_runtime_defaults, resolve_training_paths
+from libs.configuration import apply_runtime_defaults
 
 import argparse
 from pathlib import Path
@@ -157,7 +157,6 @@ def main():
                 config_for_checkpoint = yaml.safe_load(handle)
             if overrides:
                 apply_config_overrides(config_for_checkpoint, overrides)
-            resolve_training_paths(config_for_checkpoint)
             for key in ("seed", "split_seed", "val_ratio", "num_workers", "save_every", "epoch_one_step"):
                 config_for_checkpoint["training"][key] = getattr(args, key)
             config_text_for_log = yaml.safe_dump(
